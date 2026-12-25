@@ -1,163 +1,259 @@
+# Draw a cozy tabby beside a tipped coffee mug and pawprint trail.
 from PIL import Image, ImageDraw
 import math
 import os
 
-# A small, deterministic storybook illustration.  All coordinates are authored
-# on a 2048px canvas; the final image is reduced with a high quality filter.
-S = 2048
-im = Image.new("RGB", (S, S), "#f6dfb8")
-d = ImageDraw.Draw(im)
 
-INK = "#382d2b"
-CREAM = "#fff1d3"
-GREY = "#85817b"
-DARK = "#55514f"
-WHITE = "#fff9e9"
+SIZE = 2048
+INK = "#332521"
 
-def ellipse(box, fill, outline=INK, width=12):
-    d.ellipse(box, fill=fill, outline=outline, width=width)
 
-def polygon(points, fill, outline=INK, width=12):
-    d.polygon(points, fill=fill)
-    d.line(points + [points[0]], fill=outline, width=width, joint="curve")
+def main():
+    image = Image.new("RGB", (SIZE, SIZE), "#f4d7aa")
+    draw = ImageDraw.Draw(image)
 
-def line(points, fill=INK, width=10, joint="curve"):
-    d.line(points, fill=fill, width=width, joint=joint)
+    def ellipse(box, fill, outline=INK, width=12):
+        draw.ellipse(box, fill=fill, outline=outline, width=max(1, width))
 
-def rounded(box, radius, fill, outline=INK, width=12):
-    d.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
+    def polygon(points, fill, outline=INK, width=12):
+        draw.polygon(points, fill=fill)
+        draw.line(points + [points[0]], fill=outline, width=max(1, width), joint="curve")
 
-def curve(points, fill, width=12):
-    # Catmull-Rom interpolation gives stable smooth curves using PIL only.
-    out = []
-    for i in range(len(points) - 1):
-        p0 = points[max(0, i - 1)]
-        p1 = points[i]
-        p2 = points[i + 1]
-        p3 = points[min(len(points) - 1, i + 2)]
-        for j in range(18):
-            t = j / 18
-            t2, t3 = t * t, t * t * t
-            x = .5 * ((2*p1[0]) + (-p0[0]+p2[0])*t + (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2 + (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3)
-            y = .5 * ((2*p1[1]) + (-p0[1]+p2[1])*t + (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2 + (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)
-            out.append((int(x), int(y)))
-    out.append(points[-1])
-    d.line(out, fill=fill, width=width, joint="curve")
+    def line(points, fill=INK, width=10):
+        draw.line(points, fill=fill, width=max(1, width), joint="curve")
 
-# Warm cream wall, subtly colored panels.
-d.rectangle((70, 65, 1978, 1175), outline="#f9e8ca", width=12)
+    def curve(points, fill=INK, width=12):
+        sampled = []
+        for i in range(len(points) - 1):
+            p0 = points[max(0, i - 1)]
+            p1 = points[i]
+            p2 = points[i + 1]
+            p3 = points[min(len(points) - 1, i + 2)]
+            for step in range(16):
+                t = step / 16
+                t2 = t * t
+                t3 = t2 * t
+                x = 0.5 * (
+                    2 * p1[0]
+                    + (-p0[0] + p2[0]) * t
+                    + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+                    + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
+                )
+                y = 0.5 * (
+                    2 * p1[1]
+                    + (-p0[1] + p2[1]) * t
+                    + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+                    + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
+                )
+                sampled.append((int(x), int(y)))
+        sampled.append(points[-1])
+        draw.line(sampled, fill=fill, width=max(1, width), joint="curve")
 
-# Left window with a view of a pale blue morning sky.
-rounded((80, 180, 590, 810), 18, "#fff0d2", width=18)
-rounded((112, 212, 558, 778), 8, "#a9d7df", width=8)
-d.rectangle((120, 220, 550, 770), fill="#b7e0df")
+    def rounded(box, radius, fill, outline=INK, width=12):
+        draw.rounded_rectangle(
+            box, radius=radius, fill=fill, outline=outline, width=max(1, width)
+        )
 
-# Right wall picture and leafy plant.
-rounded((1510, 190, 1900, 550), 15, "#a76043", width=16)
-rounded((1540, 220, 1870, 520), 6, "#d7e6cd", outline="#513c30", width=8)
+    # Sunlit kitchen wall and a large, simple window.
+    draw.rectangle((0, 0, SIZE, 1135), fill="#f1d2a2")
+    rounded((160, 175, 745, 770), 32, "#fff0cf", width=20)
+    draw.rectangle((195, 210, 710, 735), fill="#a6d7df")
+    draw.ellipse((500, 265, 630, 395), fill="#ffe39a")
+    draw.rectangle((438, 210, 462, 735), fill="#fff0cf")
+    draw.rectangle((195, 460, 710, 485), fill="#fff0cf")
+    draw.rectangle((125, 770, 780, 812), fill="#c7834e", outline=INK, width=12)
 
-# Table starts exactly at y=1250: this strong line is the tabletop's back edge.
-d.rectangle((0, 1250, S, S), fill="#b5794a")
-d.line([(0,1250),(S,1250)], fill=INK, width=14)
-for y in [1350, 1515, 1740, 1930]:
-    curve([(0,y),(390,y-20),(760,y+13),(1120,y-12),(1510,y+20),(2048,y-8)], "#925537", 9)
-for x,y in [(210,1420),(1150,1375),(1860,1810),(490,1900),(1540,2000)]:
-    d.ellipse((x,y,x+100,y+18), outline="#925537", width=7)
+    # Potted plant at the far right of the wall.
+    rounded((1695, 760, 1885, 940), 24, "#ba6544", width=14)
+    for pts in [
+        [(1790, 780), (1725, 620), (1695, 540)],
+        [(1790, 780), (1810, 575), (1880, 475)],
+        [(1780, 755), (1740, 545), (1750, 435)],
+        [(1800, 750), (1860, 625), (1900, 555)],
+    ]:
+        curve(pts, "#39734e", 26)
+    for box in [
+        (1660, 500, 1725, 575),
+        (1850, 440, 1915, 525),
+        (1715, 405, 1785, 485),
+        (1875, 575, 1940, 645),
+    ]:
+        ellipse(box, "#5b9658", width=8)
 
-# Tail curls along the table behind the cat, anchored to the body base.
-curve([(905,1600),(1080,1640),(1160,1760),(1100,1870),(970,1900),(900,1840)], DARK, 82)
-curve([(905,1600),(1080,1640),(1160,1760),(1100,1870),(970,1900),(900,1840)], GREY, 58)
-for x,y in [(1065,1678),(1128,1755),(1090,1822),(1015,1863)]:
-    line([(x-25,y-20),(x+25,y+20)], "#484746", 12)
+    # Baseboard marks a shared floor surface for the cat and mug.
+    draw.rectangle((0, 1110, SIZE, 1165), fill="#f1c77f", outline=INK, width=12)
+    draw.rectangle((0, 1165, SIZE, SIZE), fill="#c58b55")
+    for y in (1320, 1550, 1780, 1990):
+        curve(
+            [(0, y), (420, y - 15), (840, y + 12), (1260, y - 10), (1660, y + 14), (2048, y)],
+            "#ad7247",
+            8,
+        )
 
-# Cat body is centered well below the table edge, with its lower half on wood.
-# The head overlaps the torso, while the torso visibly begins at the tabletop.
-ellipse((500, 1255, 1020, 1865), "#918c85", outline="#4b4644", width=10)
-# White bib on chest makes a clear seated silhouette.
-# Back and flank tabby bands.
-for pts in [[(535,1300),(610,1340),(660,1400)],[(500,1410),(590,1450),(640,1510)],[(500,1530),(590,1570),(650,1625)],[(970,1300),(910,1350),(880,1410)],[(1005,1430),(930,1475),(890,1530)],[(1000,1570),(930,1610),(890,1660)]]:
-    curve(pts, "#4e4a49", 24)
+    # Soft cat shadow; striped curled tail behind its body.
+    ellipse((285, 1810, 1160, 1915), "#a56e47", outline="#a56e47", width=1)
+    curve(
+        [(830, 1590), (1035, 1605), (1150, 1705), (1160, 1810),
+         (1090, 1880), (1000, 1850), (1035, 1785), (1100, 1785)],
+        "#df7d29",
+        92,
+    )
+    curve(
+        [(830, 1590), (1035, 1605), (1150, 1705), (1160, 1810),
+         (1090, 1880), (1000, 1850), (1035, 1785), (1100, 1785)],
+        INK,
+        14,
+    )
+    for pts in [
+        [(1035, 1630), (1070, 1680), (1095, 1705)],
+        [(1120, 1690), (1150, 1740), (1155, 1770)],
+        [(1140, 1810), (1100, 1845), (1075, 1850)],
+    ]:
+        curve(pts, "#91431f", 24)
 
-# Two seated front legs reach down to paws resting on the tabletop.
-rounded((590, 1430, 725, 1810), 62, "#918c85", width=12)
-rounded((795, 1435, 930, 1810), 62, "#918c85", width=12)
-ellipse((565, 1745, 742, 1845), "#a09a91", width=12)
-ellipse((780, 1745, 957, 1845), "#a09a91", width=12)
-for x in [620,675,835,890]:
-    line([(x,1790),(x+3,1820)], "#514b48", 7)
+    # Large upright orange tabby, centered left.
+    ellipse((350, 1080, 1055, 1845), "#e9842e", width=16)
+    ellipse((510, 1280, 885, 1795), "#fff0d5", width=10)
+    for pts in [
+        [(410, 1190), (490, 1245), (530, 1310)],
+        [(385, 1370), (475, 1425), (515, 1490)],
+        [(390, 1540), (480, 1590), (515, 1660)],
+        [(970, 1190), (905, 1250), (875, 1310)],
+        [(1020, 1360), (930, 1420), (895, 1490)],
+        [(1010, 1530), (925, 1585), (895, 1650)],
+    ]:
+        curve(pts, "#96451f", 27)
 
-# Big round head overlaps the body at y=1310, so the cat is seated on the table.
-# Ears sit behind head, with clear inner pink triangles.
-polygon([(490,865),(485,690),(655,785)], "#85817b", width=16)
-polygon([(865,785),(1035,685),(1025,865)], "#85817b", width=16)
-polygon([(527,820),(520,735),(605,790)], "#df9b91", outline="#604844", width=8)
-polygon([(908,790),(995,730),(986,820)], "#df9b91", outline="#604844", width=8)
-ellipse((460, 710, 1060, 1310), GREY, width=14)
-ellipse((565, 915, 705, 1075), WHITE, width=8)
-ellipse((820, 915, 960, 1075), WHITE, width=8)
-ellipse((615, 950, 675, 1045), "#3f7d5a", outline="#2e4a3a", width=6)
-ellipse((870, 950, 930, 1045), "#3f7d5a", outline="#2e4a3a", width=6)
-ellipse((638, 968, 658, 1000), WHITE, outline=WHITE, width=2)
-ellipse((893, 968, 913, 1000), WHITE, outline=WHITE, width=2)
-# Face blaze and cheeks.
-ellipse((485, 1100, 635, 1210), "#ded8ca", outline="#514846", width=6)
-ellipse((890, 1090, 1035, 1205), "#ded8ca", outline="#514846", width=6)
-# Forehead stripes.
-curve([(760,760),(745,825),(765,865)], "#504b49", 20)
-curve([(685,780),(670,840),(690,880)], "#504b49", 16)
-curve([(835,780),(855,840),(835,880)], "#504b49", 16)
-# Huge innocent green eyes, pupils shifted up and right.
-curve([(555,925),(625,895),(710,915)], "#514744", 16)
-curve([(815,910),(900,890),(970,920)], "#514744", 16)
-# Nose, smile, muzzle dots and fine whiskers.
-polygon([(742,1082),(780,1082),(761,1110)], "#dc827d", outline="#60413e", width=6)
-curve([(761,1110),(758,1140),(730,1152)], "#574642", 7)
-curve([(761,1140),(792,1152)], "#574642", 7)
-for x,y in [(690,1130),(710,1150),(810,1130),(830,1150)]:
-    d.ellipse((x-5,y-5,x+5,y+5), fill="#675754")
-for pts in [[(660,1140),(485,1115),(400,1090)],[(660,1160),(475,1160),(390,1170)],[(860,1140),(1035,1115),(1120,1090)],[(860,1160),(1040,1165),(1125,1185)]]:
-    curve(pts, "#594c48", 7)
+    # Neat planted front paws.
+    rounded((515, 1505, 675, 1795), 62, "#e9842e", width=12)
+    rounded((775, 1500, 930, 1790), 62, "#e9842e", width=12)
+    ellipse((485, 1735, 700, 1840), "#ef9a42", width=12)
+    ellipse((755, 1730, 960, 1835), "#ef9a42", width=12)
+    for x in (545, 610, 815, 880):
+        line([(x, 1780), (x + 4, 1815)], "#894421", 8)
 
-# Raised front paw on the white bib, deliberately marked with coffee paw print.
-ellipse((718, 1410, 814, 1495), "#704538", outline="#4a3831", width=5)
-for x,y in [(710,1400),(740,1378),(779,1378),(808,1400)]:
-    ellipse((x-16,y-16,x+16,y+16), "#704538", outline="#4a3831", width=4)
+    # Alert ears and broad head with tabby forehead markings.
+    polygon([(370, 835), (350, 565), (590, 735)], "#e9842e", width=18)
+    polygon([(825, 735), (1050, 555), (1025, 850)], "#e9842e", width=18)
+    polygon([(410, 735), (395, 620), (520, 710)], "#e9a28a", width=9)
+    polygon([(865, 715), (1005, 615), (985, 770)], "#e9a28a", width=9)
+    ellipse((350, 650, 1080, 1390), "#e9842e", width=18)
+    for pts in [
+        [(480, 700), (520, 785), (520, 850)],
+        [(620, 680), (650, 775), (640, 835)],
+        [(790, 680), (770, 775), (785, 840)],
+        [(930, 710), (890, 800), (900, 850)],
+    ]:
+        curve(pts, "#98461f", 25)
 
-# Fallen red mug, lying on its side to the right of the cat.
-# Handle is placed behind the body.
-# Rotated vessel rendered as a tilted polygon with a broad oval opening.
-polygon([(1405,1430),(1450,1365),(1715,1420),(1760,1588),(1715,1650),(1440,1585)], "#c7473e", width=18)
-curve([(1490,1410),(1555,1450),(1600,1510),(1655,1540)], "#f2c878", 12)
-ellipse((1650, 1525, 1680, 1555), "#f2c878", outline="#f2c878", width=3)
+    # Wide eyes, both pupils turned up-left away from the spill.
+    ellipse((465, 900, 665, 1105), "#fff9e9", width=10)
+    ellipse((760, 900, 960, 1105), "#fff9e9", width=10)
+    ellipse((505, 920, 570, 1020), "#42765d", outline="#264438", width=7)
+    ellipse((800, 920, 865, 1020), "#42765d", outline="#264438", width=7)
+    ellipse((518, 932, 540, 967), "#fff9e9", outline="#fff9e9", width=1)
+    ellipse((813, 932, 835, 967), "#fff9e9", outline="#fff9e9", width=1)
+    ellipse((490, 1115, 670, 1245), "#ffe8cb", width=7)
+    ellipse((760, 1115, 940, 1245), "#ffe8cb", width=7)
+    polygon([(695, 1110), (745, 1110), (720, 1145)], "#bd554a", width=6)
+    curve([(720, 1145), (720, 1180), (695, 1195)], INK, 8)
+    curve([(720, 1180), (750, 1195)], INK, 8)
+    for x, y in [(660, 1170), (680, 1192), (760, 1170), (780, 1192)]:
+        ellipse((x - 6, y - 6, x + 6, y + 6), "#694e42", outline="#694e42", width=1)
+    for pts in [
+        [(630, 1170), (475, 1145), (380, 1115)],
+        [(635, 1190), (470, 1195), (390, 1220)],
+        [(805, 1170), (965, 1145), (1060, 1115)],
+        [(805, 1190), (975, 1195), (1060, 1220)],
+    ]:
+        curve(pts, "#59443b", 8)
 
-# Coffee puddle spreads leftward under the tipped mug, with small splashes.
-for x,y,r in [(1180,1575,22),(1260,1555,16),(1320,1570,12),(1455,1568,18),(1545,1582,24)]:
-    ellipse((x-r,y-r,x+r,y+r), "#57362c", outline="#3d2b27", width=5)
-# Paw-print trail from spill toward the cat.
-def paw(cx, cy, scale=1):
-    r = int(15*scale)
-    ellipse((cx-r,cy-r,cx+r,cy+r), "#57362c", outline="#3d2b27", width=4)
-    for dx,dy in [(-25,-25),(0,-34),(25,-25)]:
-        rr = int(9*scale)
-        ellipse((cx+dx*scale-rr,cy+dy*scale-rr,cx+dx*scale+rr,cy+dy*scale+rr), "#57362c", outline="#3d2b27", width=3)
-paw(1090,1640,.9)
-paw(1015,1590,.75)
-paw(950,1645,.65)
+    # One front paw is raised, with visible coffee stains.
+    curve([(660, 1465), (680, 1395), (735, 1375), (790, 1415), (805, 1480)], "#e9842e", 48)
+    ellipse((670, 1420, 790, 1510), "#ef9a42", width=9)
+    ellipse((690, 1470, 770, 1502), "#75402b", outline="#75402b", width=1)
+    for x, y in [(680, 1455), (704, 1438), (742, 1435), (770, 1454)]:
+        ellipse((x - 12, y - 12, x + 12, y + 12), "#75402b", outline="#75402b", width=1)
 
-# Steam curls above the mug, plus spoon and sugar cubes on the table.
-curve([(1480,1320),(1455,1270),(1490,1225),(1465,1170)], "#fff4df", 13)
-curve([(1530,1315),(1560,1260),(1525,1210),(1555,1165)], "#fff4df", 13)
-line([(1210,1770),(1390,1835),(1490,1810)], "#73543b", 18)
-rounded((1620, 1775, 1710, 1865), 12, "#fff0cb", width=10)
-rounded((1725, 1810, 1815, 1900), 12, "#fff0cb", width=10)
-line([(1635,1800),(1695,1840)], "#dbcba8", 5)
-line([(1740,1835),(1800,1875)], "#dbcba8", 5)
+    # Mug shadow on the same floor line.
+    ellipse((1120, 1785, 1840, 1850), "#a66d43", outline="#a66d43", width=1)
 
-# A couple of tiny splash marks and cozy highlights.
-curve([(1080,1530),(1055,1500),(1075,1470)], "#604033", 10)
-curve([(1115,1540),(1140,1510),(1125,1480)], "#604033", 10)
-ellipse((515, 755, 540, 780), "#b6ada2", outline="#b6ada2", width=2)
+    # Broad, low coffee pool connecting the mug to the pawprint trail.
+    ellipse((910, 1645, 1550, 1775), "#70412c", outline="#70412c", width=2)
+    for box in [
+        (935, 1660, 1000, 1705),
+        (1030, 1635, 1090, 1685),
+        (1330, 1630, 1390, 1680),
+        (1490, 1660, 1550, 1705),
+    ]:
+        ellipse(box, "#70412c", outline="#70412c", width=2)
 
-# Supersampled contours remain bold and clean at delivery size.
-os.makedirs("/output", exist_ok=True)
-im.resize((1024,1024), Image.LANCZOS).save("/output/entry.png")
+    # Five distinct pawprints carry the joke back toward the raised paw.
+    def paw(cx, cy, scale):
+        r = int(22 * scale)
+        ellipse(
+            (cx - r, cy - r, cx + r, cy + r),
+            "#573323",
+            outline="#573323",
+            width=2,
+        )
+        for dx, dy in [(-28, -25), (0, -38), (28, -25)]:
+            rr = int(10 * scale)
+            x = int(cx + dx * scale)
+            y = int(cy + dy * scale)
+            ellipse(
+                (x - rr, y - rr, x + rr, y + rr),
+                "#573323",
+                outline="#573323",
+                width=2,
+            )
+
+    paw(1080, 1585, 1.0)
+    paw(1005, 1530, 0.92)
+    paw(920, 1580, 0.84)
+    paw(845, 1525, 0.76)
+    paw(785, 1570, 0.68)
+
+    # Teal mug lies on its side at right. Its handle and smaller, attached
+    # coffee-dark opening make the vessel unmistakable.
+    curve(
+        [(1485, 1475), (1570, 1415), (1660, 1455), (1680, 1550),
+         (1650, 1635), (1565, 1645), (1510, 1595)],
+        INK,
+        52,
+    )
+    curve(
+        [(1485, 1475), (1570, 1415), (1660, 1455), (1680, 1550),
+         (1650, 1635), (1565, 1645), (1510, 1595)],
+        "#61c0b4",
+        27,
+    )
+    polygon(
+        [(1130, 1400), (1455, 1395), (1490, 1665), (1160, 1700)],
+        "#238f91",
+        width=20,
+    )
+    # Simple paw motif, with no lettering.
+    ellipse((1220, 1470, 1325, 1575), "#f1d899", outline="#f1d899", width=2)
+    for x, y in [(1205, 1445), (1238, 1423), (1270, 1425), (1300, 1445)]:
+        ellipse((x - 17, y - 17, x + 17, y + 17), "#f1d899", outline="#f1d899", width=2)
+
+    # Compact elliptical opening attached to the mug body's right edge.
+    ellipse((1420, 1380, 1510, 1685), "#633b2a", width=14)
+    ellipse((1435, 1405, 1490, 1660), "#40271f", outline="#f4d08f", width=7)
+    curve([(1445, 1450), (1460, 1435), (1480, 1450)], "#87563c", 8)
+
+    # Spoon and two cubes are drawn after the floor shadows, fully visible.
+    ellipse((1170, 1790, 1285, 1840), "#b9c4bf", width=7)
+    line([(1270, 1815), (1435, 1880)], "#b9c4bf", 20)
+    rounded((1530, 1750, 1625, 1845), 14, "#fff0d1", width=10)
+    rounded((1690, 1765, 1785, 1860), 14, "#fff0d1", width=10)
+    line([(1548, 1770), (1605, 1824)], "#e3d4b8", 5)
+    line([(1708, 1785), (1765, 1839)], "#e3d4b8", 5)
+
+    os.makedirs("/output", exist_ok=True)
+    image.resize((1024, 1024), Image.LANCZOS).save("/output/entry.png")
+
+
+if __name__ == "__main__":
+    main()
